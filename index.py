@@ -2,11 +2,10 @@ import requests
 import json
 import html
 import re
+import xml.etree.ElementTree as ET
 from bs4 import BeautifulSoup
-from lxml import etree
 
-#videos only
-URL = "https://www.instagram.com/reels/..."
+URL = "https://www.instagram.com/reel/DbbK-O-Tvg3/"
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
@@ -54,14 +53,16 @@ if not manifest_raw:
 manifest = html.unescape(manifest_raw)
 manifest = re.sub(r"&(?!(amp;|lt;|gt;|quot;|apos;))", "&amp;", manifest)
 
-root = etree.fromstring(manifest.encode("utf-8"))
-ns = {"mpd": "urn:mpeg:dash:schema:mpd:2011"}
+# use built-in xml instead of lxml
+ns = "urn:mpeg:dash:schema:mpd:2011"
+ET.register_namespace("", ns)
+root = ET.fromstring(manifest.encode("utf-8"))
 
 videos = {}
 audio = None
 
-for rep in root.xpath(".//mpd:Representation", namespaces=ns):
-    base = rep.find("mpd:BaseURL", namespaces=ns)
+for rep in root.iter(f"{{{ns}}}Representation"):
+    base = rep.find(f"{{{ns}}}BaseURL")
     if base is None:
         continue
 
@@ -74,9 +75,9 @@ for rep in root.xpath(".//mpd:Representation", namespaces=ns):
     elif mime.startswith("audio"):
         audio = url
 
-print("🎬 VIDEO:")
+print("VIDEO:")
 for q in sorted(videos):
     print(f"{q}p → {videos[q]}")
 
-print("\n🔊 AUDIO:")
+print("\nAUDIO:")
 print(audio)
